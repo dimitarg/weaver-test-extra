@@ -27,7 +27,7 @@ ThisBuild / tlCiHeaderCheck := false
 val weaverVersion = "0.13.2"
 val fs2Version = "3.16.0"
 val otel4sVersion = "1.3.0"
-val openTelemetryVersion = "1.69.0"
+val openTelemetryVersion = "1.69.1"
 
 lazy val commonSettings = Seq(
   testFrameworks += new TestFramework("weaver.framework.CatsEffect"),
