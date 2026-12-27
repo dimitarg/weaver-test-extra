@@ -3,9 +3,9 @@ package weaver.pure
 import cats.effect.IO
 import fs2.Stream
 
-import weaver.{SourceLocation, Expectations}
+import weaver.{SourceLocation, Expectations, TestName}
 import util._
-import org.typelevel.otel4s.trace.Tracer
+import org.typelevel.otel4s.trace.{Span, Tracer}
 import org.typelevel.otel4s.Attribute
 import org.typelevel.otel4s.trace.SpanOps
 
@@ -16,15 +16,11 @@ package object traced {
   )(implicit loc: SourceLocation, tracer: Tracer[IO]): IO[Test] =
     tracer
       .span(name)
-      .surround(test(name)(run))
-      .flatTap(traceExpectationFailures)
+      .use(span => test(name)(run).flatTap(x => traceExpectationFailures(span, x.name, x.run)))
 
-  private def traceExpectationFailures(x: Test)(implicit tracer: Tracer[IO]): IO[Unit] =
-    x.run.run.fold(
-      _ =>
-        tracer.currentSpanOrNoop.flatMap(
-          _.addAttribute(Attribute("test.expectation.error", outcomeToString(toTestOutcome(x))))
-        ),
+  private[pure] def traceExpectationFailures(span: Span[IO], name: TestName, result: Expectations): IO[Unit] =
+    result.run.fold(
+      _ => span.addAttribute(Attribute("test.expectation.error", outcomeToString(toTestOutcome(Test(name, result))))),
       _ => IO.unit
     )
 
