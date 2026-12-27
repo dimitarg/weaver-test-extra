@@ -1,5 +1,5 @@
 import sbtcrossproject.CrossProject
-ThisBuild / tlBaseVersion := "0.8" // Our current series x.y
+ThisBuild / tlBaseVersion := "0.9" // Our current series x.y
 
 name := "weaver-test-extra"
 
@@ -70,6 +70,7 @@ lazy val traced = (project in file("modules/traced"))
       "org.typelevel" %% "otel4s-core" % otel4sVersion,
 
       "org.typelevel" %% "otel4s-oteljava" % otel4sVersion,
+      "org.typelevel" %% "otel4s-oteljava-testkit" % otel4sVersion % Test,
       "io.opentelemetry" % "opentelemetry-exporter-otlp" % openTelemetryVersion % Test,
       "io.opentelemetry" % "opentelemetry-sdk-extension-autoconfigure" % openTelemetryVersion % Test
     )
