@@ -1,5 +1,5 @@
 import sbtcrossproject.CrossProject
-ThisBuild / tlBaseVersion := "0.8" // Our current series x.y
+ThisBuild / tlBaseVersion := "0.9" // Our current series x.y
 
 name := "weaver-test-extra"
 
