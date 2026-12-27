@@ -13,9 +13,9 @@ sealed trait SuiteComponent[A] {
 
   import SuiteComponent._
 
-  def testNames: List[TestName] = this match {
-    case Test(name, _)      => List(name)
-    case Group(tests, _, _) => tests.toList.flatMap(_.testNames)
+  def testNames: Seq[TestName] = this match {
+    case Test(name, _)      => Seq(name)
+    case Group(tests, _, _) => tests.flatMap(_.testNames)
     case Provide(_, tests)  => tests.testNames
   }
 

@@ -22,13 +22,25 @@ trait Suite extends BaseIOSuite with Expectations.Helpers {
     if (isCI && only.nonEmpty) Stream.emits(only.map(onlyNotAllowedInCI))
     else {
       val matchesArgs = Filters.filterTests(suiteName)(args)
-      def matchesPath(path: TestPath) =
+      def matchesArgsOrPath(path: TestPath): Boolean = {
         matchesArgs(path.name) || matchesArgs(path.name.copy(name = path.qualifiedName))
+      }
+
       // `only` takes precedence over command line filters
       val hasOnly = only.exists(!isIgnored(_))
 
       suite
-        .filter(path => !isIgnored(path.name) && (if (hasOnly) isOnly(path.name) else matchesPath(path)))
+        .filter { path =>
+          val notIgnored = !isIgnored(path.name)
+
+          val matches = if (hasOnly) {
+            isOnly(path.name)
+          } else {
+            matchesArgsOrPath(path)
+          }
+
+          notIgnored && matches
+        }
         .fold[Stream[IO, TestOutcome]](Stream.empty)(_.stream(()))
     }
   }
