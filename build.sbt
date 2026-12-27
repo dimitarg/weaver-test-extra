@@ -24,6 +24,12 @@ ThisBuild / githubWorkflowJavaVersions := Seq(JavaSpec.temurin("21"))
 
 ThisBuild / tlCiHeaderCheck := false
 
+ThisBuild / githubWorkflowBuild += WorkflowStep.Sbt(
+  List("docs/mdoc"),
+  name = Some("Typecheck README"),
+  cond = Some("matrix.project == 'rootJVM'")
+)
+
 val weaverVersion = "0.13.2"
 val fs2Version = "3.16.0"
 val otel4sVersion = "1.3.0"
@@ -76,4 +82,17 @@ lazy val traced = (project in file("modules/traced"))
     )
   )
 
-lazy val root = tlCrossRootProject.aggregate(core.jvm, core.js, traced)
+// typechecks the code examples in README.md. The mdoc output is discarded.
+lazy val docs = (project in file("modules/docs"))
+  .dependsOn(core.jvm, traced % "compile->compile;compile->test")
+  .enablePlugins(MdocPlugin, NoPublishPlugin)
+  .settings(commonSettings)
+  .settings(
+    libraryDependencies += "co.fs2" %% "fs2-io" % fs2Version,
+    // mdoc wraps snippets in objects, which causes warnings on Scala 2.13
+    tlFatalWarnings := false,
+    mdocIn := (LocalRootProject / baseDirectory).value / "README.md",
+    mdocOut := target.value / "mdoc" / "README.md"
+  )
+
+lazy val root = tlCrossRootProject.aggregate(core.jvm, core.js, traced, docs)

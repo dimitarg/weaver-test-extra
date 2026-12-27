@@ -62,7 +62,7 @@ def pureTest(name: String)(run: => Expectations)(implicit loc: SourceLocation): 
 , where `Test` is defined as
 
 ```scala
-final case class Test(name: String, run: Expectations)
+final case class Test(name: TestName, run: Expectations)
 ```
 
 A test that performs `IO` is instantiated via
@@ -90,9 +90,11 @@ object ExampleSuite extends Suite {
 Two convenience methods are provided to go from `List[IO[Test]]` to `Stream[IO, Test]`, running the tests in your suite either parallel, or sequentially.
 
 ```scala
-  def parSuite(tests: List[IO[Test]]): Stream[IO, Test] = Stream.evals(tests.parTraverse(identity))
+  def parSuite[F[_]: Parallel](tests: List[F[Test]]): Stream[F, Test] =
+    Stream.evals(tests.parTraverse(identity))
 
-  def seqSuite(tests: List[IO[Test]]): Stream[IO, Test] = Stream.evals(tests.sequence)
+  def seqSuite[F[_]: Applicative](tests: List[F[Test]]): Stream[F, Test] =
+    Stream.evals(tests.sequence[F, Test])
 ```
 
 ## Implications 
@@ -105,7 +107,7 @@ This is a deliberate design choice with positive and negative implications:
 
 ```scala
 Stream.resource(makeTestContainers).flatMap { containersUp =>
-  yourSuitesStreamHere(contanersUp)
+  yourSuitesStreamHere(containersUp)
 }
 ```
 
@@ -132,9 +134,7 @@ Lastly, this minimal library is just one point in the solution space. You may de
 
 Here is a simple suite. You create one by extending `weaver.pure.Suite`:
 
-```scala
-package com.dimitarg.example
-
+```scala mdoc:compile-only
 import java.time.Instant
 
 import cats.effect.IO
@@ -171,9 +171,7 @@ Since a suite (or sub-suite) of tests has type `Stream[IO, Test]`, and [sharing 
 
 ### Example
 
-```scala
-package com.dimitarg.example
-
+```scala mdoc:compile-only
 import java.util.concurrent.Executors
 
 import scala.concurrent.ExecutionContext
@@ -249,9 +247,7 @@ by `flatMap`-ping over the shared resource, and providing the necessary resource
 
 ### Example
 
-```scala
-package com.dimitarg.example.sharedres
-
+```scala mdoc:compile-only
 import cats.effect.{IO, Resource}
 import fs2.Stream
 import weaver.pure._
@@ -312,9 +308,7 @@ Current limitations:
 - Only tracing in `IO` is supported
 - Only `jvm` backend is supported.
 
-```scala
-package com.dimitarg.example.traced
-
+```scala mdoc:compile-only
 import scala.jdk.CollectionConverters._
 
 import scala.concurrent.duration._
