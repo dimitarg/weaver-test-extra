@@ -1,0 +1,64 @@
+package weaver.pure.structured
+
+import scala.concurrent.duration.Duration
+
+import weaver.{Test => WeaverTest, _}
+import cats.data.Chain
+import cats.effect.IO
+import cats.effect.Resource
+import fs2.Stream
+
+sealed trait SuiteComponent[A] {
+
+  import SuiteComponent._
+
+  def testNames: List[TestName] = this match {
+    case Test(name, _)     => List(name)
+    case Group(tests, _)   => tests.toList.flatMap(_.testNames)
+    case Provide(_, tests) => tests.testNames
+  }
+
+  def filter(p: TestName => Boolean): Option[SuiteComponent[A]] = this match {
+    case Test(name, _)      => if (p(name)) Some(this) else None
+    case Group(tests, mode) =>
+      val remaining = tests.flatMap(_.filter(p))
+      if (remaining.isEmpty) None else Some(Group(remaining, mode))
+    case Provide(acquire, tests) => tests.filter(p).map(Provide(acquire, _))
+  }
+
+  def contramap[B](f: B => A): SuiteComponent[B] = this match {
+    case Test(name, run)         => Test(name, (b: B) => run(f(b)))
+    case Group(tests, mode)      => Group(tests.map(_.contramap(f)), mode)
+    case Provide(acquire, tests) => Provide((b: B) => acquire(f(b)), tests)
+  }
+
+  def stream(a: A): Stream[IO, TestOutcome] = this match {
+    case Test(name, run)               => Stream.eval(WeaverTest[IO](name.name, (_: Log[IO]) => run(a)))
+    case Group(tests, Mode.Sequential) => Stream.emits(tests).flatMap(_.stream(a))
+    case Group(tests, Mode.Parallel)   => Stream.emits(tests).covary[IO].map(_.stream(a)).parJoinUnbounded
+    case Provide(acquire, tests)       =>
+      Stream.resource(acquire(a).attempt).flatMap {
+        case Right(b)    => tests.stream(b)
+        case Left(error) => Stream.emits(tests.testNames.map(acquireFailure(_, error)))
+      }
+  }
+}
+
+object SuiteComponent {
+
+  private def acquireFailure(test: TestName, error: Throwable): TestOutcome =
+    TestOutcome(test.name, Duration.Zero, Result.from(error), Chain.empty)
+
+  final case class Test[A](name: TestName, run: A => IO[Expectations]) extends SuiteComponent[A]
+
+  final case class Group[A](tests: Seq[SuiteComponent[A]], mode: Mode = Mode.Sequential) extends SuiteComponent[A]
+
+  final case class Provide[A, B](acquire: A => Resource[IO, B], tests: SuiteComponent[B]) extends SuiteComponent[A]
+
+  sealed trait Mode
+
+  object Mode {
+    case object Sequential extends Mode
+    case object Parallel extends Mode
+  }
+}
