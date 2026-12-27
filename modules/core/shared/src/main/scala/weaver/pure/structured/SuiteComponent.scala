@@ -5,6 +5,7 @@ import scala.concurrent.duration.Duration
 import weaver.{Test => WeaverTest, _}
 import cats.Contravariant
 import cats.data.Chain
+import cats.implicits._
 import cats.effect.IO
 import cats.effect.Resource
 import fs2.Stream
@@ -39,6 +40,9 @@ sealed trait SuiteComponent[A] {
         case Left(error) => Stream.emits(tests.testNames.map(acquireFailure(_, error)))
       }
   }
+
+  def contramapUnit[B](implicit ev: A =:= Unit): SuiteComponent[B] =
+    this.contramap(_ => ev.flip(()))
 }
 
 object SuiteComponent {
