@@ -19,12 +19,14 @@ sealed trait SuiteComponent[A] {
     case Provide(_, tests)  => tests.testNames
   }
 
-  def filter(p: TestName => Boolean): Option[SuiteComponent[A]] = this match {
-    case Test(name, _)            => if (p(name)) Some(this) else None
+  def filter(p: TestPath => Boolean): Option[SuiteComponent[A]] = filterWithin(Nil, p)
+
+  private def filterWithin(groups: List[String], p: TestPath => Boolean): Option[SuiteComponent[A]] = this match {
+    case Test(name, _)            => if (p(TestPath(groups, name))) Some(this) else None
     case Group(tests, mode, name) =>
-      val remaining = tests.flatMap(_.filter(p))
+      val remaining = tests.flatMap(_.filterWithin(groups ++ name, p))
       if (remaining.isEmpty) None else Some(Group(remaining, mode, name))
-    case Provide(acquire, tests) => tests.filter(p).map(Provide(acquire, _))
+    case Provide(acquire, tests) => tests.filterWithin(groups, p).map(Provide(acquire, _))
   }
 
   def stream(a: A): Stream[IO, TestOutcome] = this match {
@@ -57,6 +59,10 @@ object SuiteComponent {
   final case class Group[A](tests: Seq[SuiteComponent[A]], mode: Mode, name: Option[String]) extends SuiteComponent[A]
 
   final case class Provide[A, B](acquire: A => Resource[IO, B], tests: SuiteComponent[B]) extends SuiteComponent[A]
+
+  final case class TestPath(groups: List[String], name: TestName) {
+    def qualifiedName: String = (groups :+ name.name).mkString(".")
+  }
 
   sealed trait Mode
 

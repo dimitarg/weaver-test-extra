@@ -189,6 +189,37 @@ object StructuredSuiteTest extends Suite {
         )
       }
     },
+    check("filters by the names of enclosing groups") { _ =>
+      val component = testGroup(
+        namedGroup("users")(
+          passing("create users"),
+          provide(Resource.pure[IO, String]("res"))(
+            parGroup(namedParGroup("admins")(test("create")(_ => IO.pure(success))))
+          )
+        ),
+        namedGroup("orders")(passing("create")),
+        passing("create")
+      )
+      def selected(pattern: String) = run(component, "-o", pattern).map(_.map(_.name))
+
+      (
+        selected("*.users.*"),
+        selected("Example.users.admins.create"),
+        selected("*.admins.*"),
+        selected("Example.orders.create"),
+        selected("Example.create"),
+        selected("Example.users"),
+        selected("Example.admins.create")
+      ).mapN { (users, nested, admins, orders, plain, groupOnly, partialPath) =>
+        expect.same(List("create users", "create"), users) and
+          expect.same(List("create"), nested) and
+          expect.same(List("create"), admins) and
+          expect.same(List("create"), orders) and
+          expect.same(List("create", "create", "create"), plain) and
+          expect.same(Nil, groupOnly) and
+          expect.same(Nil, partialPath)
+      }
+    },
     check("group names do not affect test names, and are kept when filtering") { _ =>
       val component = provide(Resource.pure[IO, String]("res"))(
         namedGroup("group")(
@@ -196,7 +227,7 @@ object StructuredSuiteTest extends Suite {
           parGroup(pureTest("b")(res => expect(res.length == 3)))
         )
       )
-      val remaining = namedGroup("group")(passing("a"), passing("b")).filter(_.name == "b")
+      val remaining = namedGroup("group")(passing("a"), passing("b")).filter(_.name.name == "b")
       run(component, "-o", "Example.a").map { outcomes =>
         expect(outcomes.map(x => (x.name, x.status)) == List(("a", TestStatus.Success))) and
           expect(remaining.collect { case Group(_, _, name) => name } == Some(Some("group")))

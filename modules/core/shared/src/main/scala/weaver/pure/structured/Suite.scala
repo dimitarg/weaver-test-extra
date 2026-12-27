@@ -6,6 +6,7 @@ import cats.data.Chain
 import cats.effect.IO
 import fs2.Stream
 import weaver._
+import weaver.pure.structured.SuiteComponent.TestPath
 
 trait Suite extends BaseIOSuite with Expectations.Helpers {
 
@@ -21,11 +22,13 @@ trait Suite extends BaseIOSuite with Expectations.Helpers {
     if (isCI && only.nonEmpty) Stream.emits(only.map(onlyNotAllowedInCI))
     else {
       val matchesArgs = Filters.filterTests(suiteName)(args)
+      def matchesPath(path: TestPath) =
+        matchesArgs(path.name) || matchesArgs(path.name.copy(name = path.qualifiedName))
       // `only` takes precedence over command line filters
-      val matches = if (only.exists(!isIgnored(_))) isOnly else matchesArgs
+      val hasOnly = only.exists(!isIgnored(_))
 
       suite
-        .filter(name => !isIgnored(name) && matches(name))
+        .filter(path => !isIgnored(path.name) && (if (hasOnly) isOnly(path.name) else matchesPath(path)))
         .fold[Stream[IO, TestOutcome]](Stream.empty)(_.stream(()))
     }
   }
