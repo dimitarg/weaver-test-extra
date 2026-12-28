@@ -32,8 +32,11 @@ ThisBuild / githubWorkflowBuild += WorkflowStep.Sbt(
 
 val weaverVersion = "0.13.2"
 val fs2Version = "3.16.0"
-val otel4sVersion = "1.3.0"
-val openTelemetryVersion = "1.69.0"
+// Do not advance otel4s past a version which uses a otel-java version incompatible with the latest available `io.opentelemetry.instrumentation:opentelemetry-jdbc` instrumentation
+// While this library does not deal with JDBC, this would cause a dependency hell situation for production users that do.
+// See also https://github.com/open-telemetry/opentelemetry-java-instrumentation/issues/19644
+val otel4sVersion = "1.2.0"
+val openTelemetryVersion = "1.68.0"
 
 lazy val commonSettings = Seq(
   testFrameworks += new TestFramework("weaver.framework.CatsEffect"),
