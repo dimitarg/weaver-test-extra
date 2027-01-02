@@ -1,7 +1,7 @@
 addSbtPlugin("org.scalameta" % "sbt-scalafmt" % "2.6.2")
 
 // handles gh actions and release process for us
-addSbtPlugin("org.typelevel" % "sbt-typelevel" % "0.8.7")
+addSbtPlugin("org.typelevel" % "sbt-typelevel" % "0.8.8")
 
 addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.23.0")
 
